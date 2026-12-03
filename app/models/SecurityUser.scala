@@ -33,7 +33,15 @@ case class CachedUser(
   email: String,
   isActive: Boolean,
   lockStatus: String
-)
+) {
+  override def toString: String =
+    s"CachedUser[userID=$userID," +
+      s"firstName=$firstName," +
+      s"lastName=$lastName," +
+      s"preferredName=$preferredName," +
+      s"email=<obfuscated>," +
+      s"lockStatus=$lockStatus"
+}
 
 object CachedUser {
   implicit val userJsonFormats: OFormat[CachedUser] = Json.format[CachedUser]

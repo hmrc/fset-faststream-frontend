@@ -61,8 +61,10 @@ class SignInService @Inject() (
     } else {
       def signIn(app: Option[ApplicationData]) = for {
         authenticator <- secEnv.authenticatorService.create(LoginInfo(CredentialsProvider.ID, user.userID.toString()))
-        value <- secEnv.authenticatorService.init(authenticator)
-        result <- secEnv.authenticatorService.embed(value, redirect)
+        // Returns a new user session containing the authenticator
+        session <- secEnv.authenticatorService.init(authenticator)
+        // Embeds the user session into the result
+        result <- secEnv.authenticatorService.embed(session, redirect)
       } yield {
         secEnv.eventBus.publish(LoginEvent(SecurityUser(user.userID.toString()), request))
         result

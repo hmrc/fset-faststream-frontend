@@ -58,27 +58,28 @@ trait SecureActions extends I18nSupport with Logging {
   import notificationTypeHelper._
 
   /**
-   * Wraps the csrAction helper on a secure action.
+   * Wraps the csrAction helper in a secure action.
    * If the user is not logged in then the onNotAuthenticated method on global (or controller if it overrides it) will be called.
-   * The Action gets a default role that checks  if the user is active or not. \
+   * The Action gets a default role that checks if the user is active or not.
    * If the user is inactive then the onNotAuthorized method on global will be called.
    */
   def CSRSecureAction(role: CsrAuthorization)(block: SecuredRequest[_, _] => CachedData => Future[Result]): Action[AnyContent] = {
     silhouette.SecuredAction.async { implicit securedRequest =>
       implicit val carrier: HeaderCarrier = hc(securedRequest)
 
-      secEnv.userService.refreshCachedUser(UniqueIdentifier(securedRequest.identity.userID))(carrier, securedRequest).flatMap { data =>
-        SecuredActionWithCSRAuthorisation(securedRequest, block, role, data, data)
-      } recoverWith {
-        case _: InvalidCredentialsException =>
-          logger.warn(s"Retrieved user cache data failed for userID '${securedRequest.identity.userID}. Could not recover!")
-          gotoAuthentication(securedRequest)
-      }
+      (for {
+        cachedData <- secEnv.userService.refreshCachedUser(UniqueIdentifier(securedRequest.identity.userID))(carrier, securedRequest)
+      } yield securedActionWithCSRAuthorisation(securedRequest, block, role, cachedData, cachedData)).flatten
+        .recoverWith {
+          case _: InvalidCredentialsException =>
+            logger.warn(s"Retrieved user cache data failed for userID '${securedRequest.identity.userID}. Could not recover!")
+            gotoAuthentication(securedRequest)
+        }
     }
   }
 
   /**
-   * CSRSecureAction that contains ApplicationData
+   * CSRSecureAction where the cachedData contains application data
    **/
   def CSRSecureAppAction(role: CsrAuthorization)
                         (block: SecuredRequest[_, _] => CachedDataWithApp => Future[Result]): Action[AnyContent] = {
@@ -87,8 +88,8 @@ trait SecureActions extends I18nSupport with Logging {
 
       secEnv.userService.refreshCachedUser(UniqueIdentifier(securedRequest.identity.userID))(carrier, securedRequest).flatMap {
         case CachedData(_, None) => gotoUnauthorised
-        case data @ CachedData(u, Some(app)) =>
-          SecuredActionWithCSRAuthorisation(securedRequest, block, role, data, CachedDataWithApp(u, app))
+        case cachedData @ CachedData(u, Some(app)) =>
+          securedActionWithCSRAuthorisation(securedRequest, block, role, cachedData, CachedDataWithApp(u, app))
       } recoverWith {
         case _: InvalidCredentialsException => gotoAuthentication(securedRequest)
       }
@@ -99,15 +100,18 @@ trait SecureActions extends I18nSupport with Logging {
     withSession {
       silhouette.UserAwareAction.async { request =>
         request.identity match {
+          // Returns Some identity if authentication was successful, otherwise None
           case Some(securityUser: SecurityUser) =>
-            secEnv.userService.refreshCachedUser(UniqueIdentifier(securityUser.userID))(hc(request), request)
-              .flatMap(r => block(request)(Some(r)))
+            for {
+              cachedData <- secEnv.userService.refreshCachedUser(UniqueIdentifier(securityUser.userID))(hc(request), request)
+              res <- block(request)(Some(cachedData))
+            } yield res
           case None => block(request)(None)
         }
       }
     }
 
-  private def SecuredActionWithCSRAuthorisation[T](
+  private def securedActionWithCSRAuthorisation[T](
                                                     originalRequest: SecuredRequest[SecurityEnvironment, AnyContent],
                                                     block: SecuredRequest[_, _] => T => Future[Result],
                                                     role: CsrAuthorization,
@@ -115,7 +119,7 @@ trait SecureActions extends I18nSupport with Logging {
                                                     valueForActionBlock: => T
                                                   ): Future[Result] = {
 
-    // Create an ad hoc authorization for silhouette, to allow us to use a future to resolve the user's cached data from keystore
+    // Create an ad hoc authorization for silhouette, to allow us to use a future to resolve the user's cached data
     val authorizer = new Authorization[SecurityUser, SessionAuthenticator] {
       override def isAuthorized[B](identity: SecurityUser,
                                    authenticator: SessionAuthenticator)(implicit request: Request[B]): Future[Boolean] =
@@ -136,7 +140,7 @@ trait SecureActions extends I18nSupport with Logging {
     secEnv.eventBus.publish(LogoutEvent(request.identity, request))
     secEnv.authenticatorService.retrieve.flatMap {
       case Some(authenticator) =>
-        logger.info(s"No keystore record found for user with valid cookie (userID = ${request.identity.userID}). " +
+        logger.info(s"No record found for user with valid cookie (userID = ${request.identity.userID}). " +
           s"Removing cookie and redirecting to sign in.")
         secEnv.authenticatorService.discard(authenticator, Redirect(routes.SignInController.present))
       case None => Future.successful(Redirect(routes.SignInController.present))
@@ -146,7 +150,7 @@ trait SecureActions extends I18nSupport with Logging {
   private def gotoUnauthorised(implicit messages: Messages) = Future.successful(Redirect(routes.HomeController.present()).flashing(
     danger("access.denied")))
 
-  /* method to wrap the functionality to generate a session is if not exists. */
+  /* Method to wrap the functionality to generate a session if it does not exist. */
   private def withSession(block: Action[AnyContent]) = Action.async { implicit request =>
     request.session.get(SessionKeys.sessionId) match {
       case Some(_) => block(request)
