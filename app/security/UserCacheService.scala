@@ -31,15 +31,15 @@ import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
 class UserCacheService @Inject()(
-  applicationClient: ApplicationClient,
-  userManagementClient: UserManagementFindUserClient)(
-  implicit ec: ExecutionContext) extends UserService {
+                                  applicationClient: ApplicationClient,
+                                  userManagementClient: UserManagementFindUserClient)(
+                                  implicit ec: ExecutionContext) extends UserService {
 
   override def retrieve(loginInfo: LoginInfo): Future[Option[SecurityUser]] =
     Future.successful(Some(SecurityUser(userID = loginInfo.providerKey)))
 
   override def refreshCachedUser(userId: UniqueIdentifier)(implicit hc: HeaderCarrier, request: Request[_]): Future[CachedData] = {
-    def getApplicationResponseOpt(userId: UniqueIdentifier, frameworkId: String) = {
+    def getApplicationResponseOpt = {
       (for {
         appData <- applicationClient.findApplication(userId, FrameworkId)
       } yield Some(appData)).recover {
@@ -47,11 +47,16 @@ class UserCacheService @Inject()(
       }
     }
 
+    // Note both futures are started immediately on new threads (not the main thread) and outside the
+    // for comprehension so the 2nd future does not have to wait for the first to complete
+    val userDataFut = userManagementClient.findByUserId(userId)
+    val appDataOptFut = getApplicationResponseOpt
+
     for {
-      userData <- userManagementClient.findByUserId(userId)
-      appDataOpt <- getApplicationResponseOpt(userId, FrameworkId)
+      userData <- userDataFut
+      appDataOpt <- appDataOptFut
     } yield {
-      CachedData(userData.toCached, appDataOpt.map(ad => ApplicationData.fromAppRespToAppData(ad)))
+      CachedData(userData.toCached, appDataOpt.map(ApplicationData.fromAppRespToAppData))
     }
   }
 }

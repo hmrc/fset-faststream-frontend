@@ -79,21 +79,23 @@ class SignInController @Inject()(
       signInForm.form.bindFromRequest().fold(
         invalidForm =>
           Future.successful(Ok(signInView(invalidForm))),
-        data => secEnv.credentialsProvider.authenticate(Credentials(data.signIn, data.signInPassword)).flatMap {
-          case Right(usr) if usr.lockStatus == "LOCKED" => Future.successful(
-            Redirect(routes.LockAccountController.present).addingToSession("email" -> usr.email))
-          case Right(usr) if usr.isActive =>
+        data => {
+          secEnv.credentialsProvider.authenticate(Credentials(data.signIn, data.signInPassword)).flatMap {
+            case Right(usr) if usr.lockStatus == "LOCKED" => Future.successful(
+              Redirect(routes.LockAccountController.present).addingToSession("email" -> usr.email))
+            case Right(usr) if usr.isActive =>
 //            if (data.route.contains(ApplicationRoute.SdipFaststream.toString)) {
 //              signInService.signInUser(usr, Redirect(routes.ConsiderForSdipController.present))
 //            } else {
               signInService.signInUser(usr)
 //            }
-          case Right(usr) => signInService.signInUser(usr, redirect = Redirect(routes.ActivationController.present))
-          case Left(InvalidRole) => Future.successful(signInService.showErrorLogin(data, errorMsg = "error.invalidRole"))
-          case Left(InvalidCredentials) => Future.successful(signInService.showErrorLogin(data))
-          case Left(LastAttempt) => Future.successful(signInService.showErrorLogin(data, errorMsg = "last.attempt"))
-          case Left(AccountLocked) => Future.successful(Redirect(routes.LockAccountController.present)
-            .addingToSession("email" -> data.signIn))
+            case Right(usr) => signInService.signInUser(usr, redirect = Redirect(routes.ActivationController.present))
+            case Left(InvalidRole) => Future.successful(signInService.showErrorLogin(data, errorMsg = "error.invalidRole"))
+            case Left(InvalidCredentials) => Future.successful(signInService.showErrorLogin(data))
+            case Left(LastAttempt) => Future.successful(signInService.showErrorLogin(data, errorMsg = "last.attempt"))
+            case Left(AccountLocked) => Future.successful(Redirect(routes.LockAccountController.present)
+              .addingToSession("email" -> data.signIn))
+          }
         }
       )
   }

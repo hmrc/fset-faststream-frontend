@@ -65,26 +65,26 @@ class UserCacheServiceSpec extends BaseSpec {
     val testUserId = UniqueIdentifier(UUID.randomUUID())
     val testApplicationId = UniqueIdentifier(UUID.randomUUID())
     val testUserResponse = UserResponse(
-      "Barry",
-      "Smith",
-      Some("Barry"),
+      firstName = "Barry",
+      lastName = "Smith",
+      preferredName = Some("Barry"),
       isActive = true,
-      testUserId,
-      "barry@smith.com",
+      userId = testUserId,
+      email = "barry@smith.com",
       disabled = false,
-      "UNLOCKED",
-      List("candidate"),
-      "faststream",
+      lockStatus = "UNLOCKED",
+      roles = List("candidate"),
+      service = "faststream",
       phoneNumber = None
     )
     val testApplicationResponse = ApplicationResponse(
-      testApplicationId,
-      "SUBMITTED",
-      ApplicationRoute.Faststream,
-      testUserId,
-      ProgressResponse(testApplicationId.toString()),
-      None,
-      None
+      applicationId = testApplicationId,
+      applicationStatus = "SUBMITTED",
+      applicationRoute = ApplicationRoute.Faststream,
+      userId = testUserId,
+      progressResponse = ProgressResponse(testApplicationId.toString()),
+      civilServiceExperienceDetails = None,
+      overriddenSubmissionDeadline = None
     )
     val expectedCachedDataUser = CachedUser(
       testUserId,
@@ -116,6 +116,9 @@ class UserCacheServiceSpec extends BaseSpec {
     lazy val noUserCacheService = makeUserCacheService {
       when(mockUserManagementClient.findByUserId(any[UniqueIdentifier]())(any[HeaderCarrier]())).thenReturn(Future.failed(
         new InvalidCredentialsException()
+      ))
+      when(mockApplicationClient.findApplication(any[UniqueIdentifier](), any[String]())(any[HeaderCarrier]())).thenReturn(Future.failed(
+        new ApplicationNotFound()
       ))
     }
 
