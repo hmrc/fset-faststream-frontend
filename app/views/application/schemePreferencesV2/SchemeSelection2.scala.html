@@ -1,0 +1,93 @@
+@*
+ * Copyright 2023 HM Revenue & Customs
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *@
+
+@import views.html.application.schemePreferences.schemesCheckboxGroup2
+@import views.html.helper.CSPNonce
+@import views.html.widgets.{checkbox, pageProgress, radioBox, yesNoQuestion}
+@import config.TrackingConsentConfig
+@import forms.SelectedSchemesForm.maxSchemes
+@import helpers.{ServiceNavigationItems, Title}
+@import uk.gov.hmrc.govukfrontend.views.html.components.implicits.RichRadios
+@import uk.gov.hmrc.govukfrontend.views.html.components.*
+@import uk.gov.hmrc.hmrcfrontend.views.html.components.implicits.*
+@import uk.gov.hmrc.hmrcfrontend.views.html.helpers.HmrcNewTabLinkHelper
+@import uk.gov.hmrc.hmrcfrontend.views.viewmodels.newtablinkhelper.NewTabLinkHelper
+@import views.html.components.{Heading1, Heading3, Layout, PageTitle}
+
+@this(
+        mainLayout: Layout,
+        govukErrorSummary: GovukErrorSummary,
+        formWithCSRF: FormWithCSRF,
+        h1: Heading1,
+        h3: Heading3,
+        govukButton: GovukButton,
+        govukRadios : GovukRadios,
+        hmrcNewTabLinkHelper: HmrcNewTabLinkHelper,
+        pageTitle: PageTitle
+)
+
+@(page: models.page.SelectedSchemesPage, isCandidateCivilServant: Boolean, form: Form[forms.SelectedSchemesForm2.SchemePreferences2])(implicit request: Request[_], flash: Flash, user: Option[CachedData], feedbackUrl: String, trackingConsentConfig: TrackingConsentConfig, messages: Messages)
+
+@selectedSchemes = @{
+    form.value match {
+        case Some(formObject) => formObject.schemes.lift(_)
+        case _ => page.getValidSchemesByPriority(form.data).lift(_)
+    }
+}
+
+@css = {
+    <link href='@routes.Assets.versioned("css/legacy.css")' media="all" rel="stylesheet" type="text/css">
+    <link href='@routes.Assets.versioned("css/font-awesome/css/font-awesome.min.css")' rel="stylesheet" type="text/css">
+}
+
+@eligibilityLink(text: String) = {
+    @hmrcNewTabLinkHelper(NewTabLinkHelper(
+        text = text,
+        href = Some("https://www.civil-service-careers.gov.uk/fast-stream/fs-all-schemes/")
+    ))
+}
+
+@title = @{ "Which schemes do you want to apply for?" }
+
+@mainLayout(pageTitle(form, Title(title)).toString, navigation = ServiceNavigationItems(user), javaScripts = None, css = Some(css)) {
+@*main_template(title = "Choose your schemes", pageForms = Seq(form)) {*@
+    @*pageProgress(2, 7)*@
+
+    @if(form.errors.nonEmpty) {
+        @govukErrorSummary(ErrorSummary().withFormErrorsAsText(form))
+    }
+
+    @formWithCSRF(action = routes.SchemePreferencesController2.submit) {
+        @h1(content = Text(title))
+
+        <fieldset>
+            <div class="govuk-hint">Select up to @maxSchemes</div>
+
+                @schemesCheckboxGroup2(isCandidateCivilServant, form("schemes"), page.visibleSchemes,
+                    Symbol("_label") -> "",
+                    Symbol("_class") -> ""
+                )
+        </fieldset>
+        <div>
+            @govukButton(Button(
+                id = Some("submit"),
+                content = Text("Save and continue"),
+                inputType = Some("submit"),
+                preventDoubleClick = Some(true)
+            ))
+        </div>
+    }
+}

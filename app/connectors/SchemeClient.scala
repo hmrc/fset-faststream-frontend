@@ -20,20 +20,20 @@ import config.FrontendAppConfig
 import connectors.SchemeClient.{CannotUpdateSchemePreferences, SchemePreferencesNotFound}
 import connectors.exchange.SelectedSchemes
 import models.UniqueIdentifier
-import play.api.http.Status._
+import play.api.http.Status.*
 import play.api.libs.json.Json
-import uk.gov.hmrc.http.HttpReads.Implicits._
+import uk.gov.hmrc.http.HttpReads.Implicits.*
 import uk.gov.hmrc.http.client.HttpClientV2
 import uk.gov.hmrc.http.{HeaderCarrier, HttpResponse, StringContextOps, UpstreamErrorResponse}
 
 import javax.inject.{Inject, Singleton}
-import scala.concurrent.ExecutionContext
+import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
 class SchemeClient @Inject()(config: FrontendAppConfig, http: HttpClientV2)(implicit ec: ExecutionContext) {
   val apiBaseUrl: String = config.faststreamBackendConfig.url.host + config.faststreamBackendConfig.url.base
 
-  def getSchemePreferences(applicationId: UniqueIdentifier)(implicit hc: HeaderCarrier) = {
+  def getSchemePreferences(applicationId: UniqueIdentifier)(implicit hc: HeaderCarrier): Future[SelectedSchemes] = {
     http.get(url"$apiBaseUrl/scheme-preferences/$applicationId")
       .execute[SelectedSchemes]
       .recover {
@@ -41,9 +41,20 @@ class SchemeClient @Inject()(config: FrontendAppConfig, http: HttpClientV2)(impl
       }
   }
 
-  def updateSchemePreferences(data: SelectedSchemes)(applicationId: UniqueIdentifier)(implicit hc: HeaderCarrier) = {
+  def updateSchemePreferences(data: SelectedSchemes)(applicationId: UniqueIdentifier)(implicit hc: HeaderCarrier): Future[Unit] = {
     import play.api.libs.ws.writeableOf_JsValue
     http.put(url"$apiBaseUrl/scheme-preferences/$applicationId")
+      .withBody(Json.toJson(data))
+      .execute[HttpResponse]
+      .map {
+        case x: HttpResponse if x.status == OK => ()
+        case x: HttpResponse if x.status == BAD_REQUEST => throw new CannotUpdateSchemePreferences
+      }
+  }
+
+  def updateSchemePreferencesV2(data: SelectedSchemes)(applicationId: UniqueIdentifier)(implicit hc: HeaderCarrier): Future[Unit] = {
+    import play.api.libs.ws.writeableOf_JsValue
+    http.put(url"$apiBaseUrl/scheme-preferences/v2/$applicationId")
       .withBody(Json.toJson(data))
       .execute[HttpResponse]
       .map {

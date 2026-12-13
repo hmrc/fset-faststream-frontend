@@ -20,17 +20,21 @@ import connectors.exchange.referencedata.Scheme
 
 case class SelectedSchemesPage(allSchemes: Seq[Scheme]) {
 
-  val visibleSchemes = allSchemes.filterNot(scheme => Seq("Sdip", "Edip").contains(scheme.id.value))
+  val visibleSchemes: Seq[Scheme] = allSchemes.filterNot(scheme => Seq("Sdip", "Edip").contains(scheme.id.value))
 
-  def getValidSchemesByPriority(formData: Map[String, String]) = {
+  def getValidSchemesByPriority(formData: Map[String, String]): List[String] = {
     val selectedSchemes = getSchemesByPriority(formData)
     val invalidSchemes = getInvalidSchemes(selectedSchemes)
     selectedSchemes.filterNot(schemeId => invalidSchemes.contains(schemeId))
   }
 
-  val getInvalidSchemes = (selectedSchemes: List[String]) => selectedSchemes.diff(allSchemes.map(_.id.value))
+  val getInvalidSchemes: List[String] => List[String] = (selectedSchemes: List[String]) => selectedSchemes.diff(allSchemes.map(_.id.value))
 
-  def getSchemesByPriority(formData: Map[String, String]) = {
+  def getSchemesByPriority(formData: Map[String, String]): List[String] = {
+    // scalastyle:off
+    println("***")
+    println(s"*** getSchemesByPriority - formData=$formData")
+    println("***")
     val validSchemeParamsFunc = (name: String, value: String) => name.startsWith("scheme_") && value.nonEmpty
     val extractPriorityNumberFunc: String => Int = _.split("_").last.toInt
 
@@ -42,7 +46,7 @@ case class SelectedSchemesPage(allSchemes: Seq[Scheme]) {
       .distinct
   }
 
-  def stemAndNonStemBothSelected(selectedSchemes: List[String]) = {
+  def stemAndNonStemBothSelected(selectedSchemes: List[String]): Boolean = {
     val governmentPolicyPair = List("GovernmentPolicy", "GovernmentPolicySTEM")
     val operationalDeliveryPair = List("OperationalDelivery", "OperationalDeliverySTEM")
     governmentPolicyPair.forall(selectedSchemes.contains) ||  operationalDeliveryPair.forall(selectedSchemes.contains)

@@ -84,7 +84,7 @@ class AssistanceDetailsForm {
 
   def disabilityCategoriesFormatter = new Formatter[Option[List[String]]] {
     def bind(key: String, request: Map[String, String]): Either[Seq[FormError], Option[List[String]]] = {
-      bindOptionalParam(request.isHasDisabilitySelected, request.isDisabilityCategoriesValid,
+      bindOptionalParam(request.isHasDisabilitySelected, request.areDisabilityCategoriesValid,
         "Choose a disability category")(key, request.disabilityCategoriesParam)
     }
 
@@ -132,23 +132,23 @@ class AssistanceDetailsForm {
   }
 
   implicit class RequestValidation(request: Map[String, String]) {
-    def param(name: String) = request.collectFirst { case (key, value) if key == name => value }
+    def param(name: String): Option[String] = request.collectFirst { case (key, value) if key == name => value }
 
-    def hasDisabilityParam = param(hasDisability).getOrElse("")
+    private def hasDisabilityParam = param(hasDisability).getOrElse("")
 
     val validHasDisabilityList = Seq("Yes", "No", "I don't know/prefer not to say")
-    def isHasDisabilityValid = validHasDisabilityList.contains(hasDisabilityParam)
+    def isHasDisabilityValid: Boolean = validHasDisabilityList.contains(hasDisabilityParam)
 
-    def disabilityImpactParam = param(disabilityImpact).getOrElse("")
+    private def disabilityImpactParam = param(disabilityImpact).getOrElse("")
 
     val validDisabilityImpactList = Seq("Yes, a lot", "Yes, a little", "No")
-    def isDisabilityImpactValid = validDisabilityImpactList.contains(disabilityImpactParam)
+    def isDisabilityImpactValid: Boolean = validDisabilityImpactList.contains(disabilityImpactParam)
 
-    def isHasDisabilitySelected = hasDisabilityParam == "Yes"
+    def isHasDisabilitySelected: Boolean = hasDisabilityParam == "Yes"
 
-    def disabilityCategoriesParam = request.view.filterKeys(_.contains(disabilityCategories)).values.toList
+    def disabilityCategoriesParam: List[String] = request.view.filterKeys(_.contains(disabilityCategories)).values.toList
 
-    def isDisabilityCategoriesValid = {
+    def areDisabilityCategoriesValid: Boolean = {
       val preferNotToSayValid = if (disabilityCategoriesParam.contains(preferNotToSay)) {
         disabilityCategoriesParam.size == 1
       } else { true }
@@ -158,14 +158,14 @@ class AssistanceDetailsForm {
       disabilityCategoriesParam.nonEmpty && disabilityCategoriesParam.diff(disabilityCategoriesList).isEmpty && preferNotToSayValid
     }
 
-    def isOtherDisabilitySelected = isHasDisabilitySelected && disabilityCategoriesParam.contains(other)
+    def isOtherDisabilitySelected: Boolean = isHasDisabilitySelected && disabilityCategoriesParam.contains(other)
 
-    def otherDisabilityDescriptionParam = param(otherDisabilityDescription).getOrElse("")
+    def otherDisabilityDescriptionParam: String = param(otherDisabilityDescription).getOrElse("")
 
-    def isOtherDisabilityDescriptionFilled = disabilityCategoriesParam.contains(other) && otherDisabilityDescriptionParam.nonEmpty
+    def isOtherDisabilityDescriptionFilled: Boolean = disabilityCategoriesParam.contains(other) && otherDisabilityDescriptionParam.nonEmpty
 
     // If Other is selected then the description must not be empty and not exceed the max size
-    def isOtherDisabilityDescriptionSizeValid(max: Int) = disabilityCategoriesParam.contains(other) &&
+    def isOtherDisabilityDescriptionSizeValid(max: Int): Boolean = disabilityCategoriesParam.contains(other) &&
       otherDisabilityDescriptionParam.nonEmpty && otherDisabilityDescriptionParam.length <= max
   }
 }

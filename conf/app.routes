@@ -59,6 +59,13 @@ POST        /application/details/continue                           @controllers
 GET         /application/schemes                                    @controllers.SchemePreferencesController.present
 POST        /application/schemes                                    @controllers.SchemePreferencesController.submit
 
+# New version of scheme selection
+GET         /application/v2/schemes                                 @controllers.SchemePreferencesController2.present
+POST        /application/v2/schemes                                 @controllers.SchemePreferencesController2.submit
+
+GET         /application/v2/schemes/rank/1                          @controllers.SchemePreferencesController2.presentRank1
+POST        /application/v2/schemes/rank/1                          @controllers.SchemePreferencesController2.submitRank1
+
 # Only applicable for Sdip candidates
 GET         /application/location                                   @controllers.LocationPreferencesController.present
 POST        /application/location                                   @controllers.LocationPreferencesController.submit
