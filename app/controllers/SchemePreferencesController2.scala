@@ -30,7 +30,8 @@ import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Request}
 import play.twirl.api.Html
 import security.Roles.SchemesRole
 import security.SilhouetteComponent
-import views.html.application.schemePreferencesV2.{SchemeRanking1, SchemeSelection2}
+import services.SchemeRankingService
+import views.html.application.schemePreferencesV2.{SchemeCheck, SchemeRanking1, SchemeRanking2, SchemeSelection2}
 
 import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
@@ -41,12 +42,16 @@ class SchemePreferencesController2 @Inject()(
                                              mcc: MessagesControllerComponents,
                                              schemeSelectionTemplate: SchemeSelection2,
                                              schemeRanking1Template: SchemeRanking1,
+                                             schemeRanking2Template: SchemeRanking2,
+                                             schemeCheckTemplate: SchemeCheck,
                                              val secEnv: SecurityEnvironment,
                                              val silhouetteComponent: SilhouetteComponent,
                                              val notificationTypeHelper: NotificationTypeHelper,
                                              schemeClient: SchemeClient,
                                              referenceDataClient: ReferenceDataClient
                                            )(implicit val ec: ExecutionContext) extends BaseController(config, mcc) {
+
+  import notificationTypeHelper._
 
   def present: Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>
     implicit cachedData =>
@@ -195,7 +200,7 @@ class SchemePreferencesController2 @Inject()(
               _ <- schemeClient.updateSchemePreferencesV2(
                 SelectedSchemes(schemesWithFirstPreference, orderAgreed = true, eligible = true))(cachedData.application.applicationId)
             } yield {
-              Redirect(routes.AssistanceDetailsController.present)
+              Redirect(routes.SchemePreferencesController2.presentRank2)
             }
           }
         )
@@ -206,5 +211,162 @@ class SchemePreferencesController2 @Inject()(
     // Split the list into 2 separate lists - one containing the firstItem and one with everything else and then join them together
     val (rankedFirst, others) = schemes.partition(_ == firstItem)
     rankedFirst ::: others
+  }
+
+  def presentRank2: Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>
+    implicit cachedData =>
+      for {
+        allSchemes <- referenceDataClient.allSchemes
+        schemes <- schemeClient
+          .getSchemePreferences(cachedData.application.applicationId)
+          .map(_.schemes)
+          .recover {
+            case _: SchemePreferencesNotFound => Nil
+          }
+      } yield {
+        // We exclude the top ranked scheme
+        val formObj = new RankedSchemesForm(allSchemes.map(_.name).drop(1).toSet)
+        val page = RankedSchemesPage(schemes.drop(1))
+        Ok(schemeRanking2Template(page, formObj.form))
+      }
+  }
+
+  def submitRank2: Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>
+    implicit cachedData =>
+      referenceDataClient.allSchemes.flatMap { schemes =>
+        new RankedSchemesForm(schemes.map(_.id.value).toSet).form.bindFromRequest().fold(
+          invalidForm => {
+            //scalastyle:off
+            println("***")
+            println(s"*** invalid form request = ${request.body}")
+            println("***")
+            for {
+              schemes <- schemeClient
+                .getSchemePreferences(cachedData.application.applicationId)
+                .map(_.schemes)
+                .recover {
+                  case _: SchemePreferencesNotFound => Nil
+                }
+            } yield {
+              val page = RankedSchemesPage(schemes)
+              Ok(schemeRanking2Template(page, invalidForm))
+            }
+          },
+          validForm => {
+            for {
+              selectedSchemes <- schemeClient.getSchemePreferences(cachedData.application.applicationId)
+              schemesWithFirstPreference = orderFirst(selectedSchemes.schemes.drop(1), validForm.topRankedScheme)
+              _ <- schemeClient.updateSchemePreferencesV2(
+                SelectedSchemes(List(selectedSchemes.schemes.head) ++ schemesWithFirstPreference, orderAgreed = true, eligible = true)
+                )(cachedData.application.applicationId)
+            } yield {
+              Redirect(routes.SchemePreferencesController2.presentCheck)
+            }
+          }
+        )
+      }
+  }
+
+  def presentCheck: Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>
+    implicit cachedData =>
+      for {
+        schemes <- schemeClient
+          .getSchemePreferences(cachedData.application.applicationId)
+          .map(_.schemes)
+          .recover {
+            case _: SchemePreferencesNotFound => Nil
+          }
+      } yield {
+//        val page = RankedSchemesPage(schemes)
+        Ok(schemeCheckTemplate(schemes))
+      }
+  }
+
+  def submitCheck: Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>
+    implicit cachedData =>
+      Future.successful(Redirect(routes.AssistanceDetailsController.present))
+  }
+
+/*
+  def moveUp(scheme: String): Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>
+    implicit cachedData =>
+      val applicationId = cachedData.application.applicationId
+      for {
+        schemes <- schemeClient
+          .getSchemePreferences(cachedData.application.applicationId)
+          .map(_.schemes)
+          .recover {
+            case _: SchemePreferencesNotFound => Nil
+          }
+        // TODO: Check if the posted scheme exists in the schemes collection and redirect if it does not
+        updatedSchemes = moveUp(schemes, scheme)
+        _ <- schemeClient.updateSchemePreferencesV2(SelectedSchemes(updatedSchemes, orderAgreed = true, eligible = true))(applicationId)
+        selectedSchemes <- schemeClient.getSchemePreferences(applicationId)
+      } yield {
+        extension (list: List[String])
+          def ordinalOf(target: String): String =
+            Vector("1st", "2nd", "3rd")(list.indexOf(target))
+        val newSchemePosition = selectedSchemes.schemes.ordinalOf(scheme)
+        Ok(schemeCheckTemplate(selectedSchemes.schemes, notification = Some(success(s"$scheme moved to $newSchemePosition"))))
+      }
+  }
+ */
+
+  def moveUp(scheme: String): Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>
+    implicit cachedData =>
+      val applicationId = cachedData.application.applicationId
+      for {
+        schemes <- schemeClient
+          .getSchemePreferences(applicationId)
+          .map(_.schemes)
+          .recover {
+            case _: SchemePreferencesNotFound => Nil
+          }
+        result <- if (schemes.contains(scheme)) {
+          val updatedSchemes = SchemeRankingService.moveUp(schemes, scheme)
+          for {
+            _ <- schemeClient.updateSchemePreferencesV2(SelectedSchemes(updatedSchemes, orderAgreed = true, eligible = true))(applicationId)
+            selectedSchemes <- schemeClient.getSchemePreferences(applicationId)
+          } yield {
+            extension (list: List[String])
+              def ordinalOf(target: String): String =
+                Vector("1st", "2nd", "3rd")(list.indexOf(target))
+
+            val newSchemePosition = selectedSchemes.schemes.ordinalOf(scheme)
+            Ok(schemeCheckTemplate(selectedSchemes.schemes, notification = Some(success(s"$scheme moved to $newSchemePosition"))))
+          }
+        } else {
+          Future.successful(Ok(schemeCheckTemplate(schemes, notification = Some(danger(s"$scheme is not one of your chosen schemes")))))
+        }
+      } yield result
+  }
+
+  def moveDown(scheme: String): Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>
+    implicit cachedData =>
+      val applicationId = cachedData.application.applicationId
+      for {
+        schemes <- schemeClient
+          .getSchemePreferences(applicationId)
+          .map(_.schemes)
+          .recover {
+            case _: SchemePreferencesNotFound => Nil
+          }
+        result <- if (schemes.contains(scheme)) {
+          val updatedSchemes = SchemeRankingService.moveDown(schemes, scheme)
+          for {
+            _ <- schemeClient.updateSchemePreferencesV2(SelectedSchemes(updatedSchemes, orderAgreed = true, eligible = true))(applicationId)
+            selectedSchemes <- schemeClient.getSchemePreferences(applicationId)
+          } yield {
+            extension (list: List[String])
+              def ordinalOf(target: String): String =
+                Vector("1st", "2nd", "3rd")(list.indexOf(target))
+
+            val newSchemePosition = selectedSchemes.schemes.ordinalOf(scheme)
+            Ok(schemeCheckTemplate(selectedSchemes.schemes, notification = Some(success(s"$scheme moved to $newSchemePosition"))))
+          }
+        } else {
+          Future.successful(Ok(schemeCheckTemplate(schemes, notification = Some(danger(s"$scheme is not one of your chosen schemes")))))
+        }
+      } yield result
   }
 }

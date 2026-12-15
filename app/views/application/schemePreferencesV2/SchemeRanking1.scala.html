@@ -37,14 +37,9 @@
 
 @(page: models.page.RankedSchemesPage, form: Form[forms.RankedSchemesForm.RankedSchemes])(implicit request: Request[_], flash: Flash, user: Option[CachedData], feedbackUrl: String, trackingConsentConfig: TrackingConsentConfig, messages: Messages)
 
-@css = {
-    <link href='@routes.Assets.versioned("css/legacy.css")' media="all" rel="stylesheet" type="text/css">
-    <link href='@routes.Assets.versioned("css/font-awesome/css/font-awesome.min.css")' rel="stylesheet" type="text/css">
-}
-
 @title = @{ "Which is your first choice?" }
 
-@mainLayout(pageTitle(form, Title(title)).toString, navigation = ServiceNavigationItems(user), javaScripts = None, css = Some(css)) {
+@mainLayout(pageTitle(form, Title(title)).toString, navigation = ServiceNavigationItems(user)) {
 
     @if(form.errors.nonEmpty) {
         @govukErrorSummary(ErrorSummary().withFormErrorsAsText(form))

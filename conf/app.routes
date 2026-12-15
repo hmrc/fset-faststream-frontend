@@ -66,6 +66,15 @@ POST        /application/v2/schemes                                 @controllers
 GET         /application/v2/schemes/rank/1                          @controllers.SchemePreferencesController2.presentRank1
 POST        /application/v2/schemes/rank/1                          @controllers.SchemePreferencesController2.submitRank1
 
+GET         /application/v2/schemes/rank/2                          @controllers.SchemePreferencesController2.presentRank2
+POST        /application/v2/schemes/rank/2                          @controllers.SchemePreferencesController2.submitRank2
+
+GET         /application/v2/schemes/check                           @controllers.SchemePreferencesController2.presentCheck
+POST        /application/v2/schemes/check                           @controllers.SchemePreferencesController2.submitCheck
+
+GET         /application/v2/schemes/move/up/:scheme                 @controllers.SchemePreferencesController2.moveUp(scheme: String)
+GET         /application/v2/schemes/move/down/:scheme               @controllers.SchemePreferencesController2.moveDown(scheme: String)
+
 # Only applicable for Sdip candidates
 GET         /application/location                                   @controllers.LocationPreferencesController.present
 POST        /application/location                                   @controllers.LocationPreferencesController.submit
