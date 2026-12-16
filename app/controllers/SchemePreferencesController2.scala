@@ -30,7 +30,7 @@ import play.api.mvc.{Action, AnyContent, MessagesControllerComponents, Request}
 import play.twirl.api.Html
 import security.Roles.SchemesRole
 import security.SilhouetteComponent
-import services.SchemeRankingService
+import services.{NavigationService, SchemeRankingService}
 import views.html.application.schemePreferencesV2.{SchemeCheck, SchemeRanking1, SchemeRanking2, SchemeSelection2}
 
 import javax.inject.{Inject, Singleton}
@@ -48,10 +48,11 @@ class SchemePreferencesController2 @Inject()(
                                              val silhouetteComponent: SilhouetteComponent,
                                              val notificationTypeHelper: NotificationTypeHelper,
                                              schemeClient: SchemeClient,
-                                             referenceDataClient: ReferenceDataClient
+                                             referenceDataClient: ReferenceDataClient,
+                                             navigationService: NavigationService
                                            )(implicit val ec: ExecutionContext) extends BaseController(config, mcc) {
 
-  import notificationTypeHelper._
+  import notificationTypeHelper.*
 
   def present: Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>
     implicit cachedData =>
@@ -144,12 +145,13 @@ class SchemePreferencesController2 @Inject()(
 
             for {
               _ <- schemeClient.updateSchemePreferencesV2(selectedSchemesAmended)(cachedData.application.applicationId)
-              redirect <- secEnv.userService.refreshCachedUser(cachedData.user.userID).map { _ =>
-                Redirect(routes.SchemePreferencesController2.presentRank1)
-              }
-            } yield {
+              redirect <- navigationService.navigateAfterSchemeSelection(cachedData.application.applicationId)
+//              redirect <- secEnv.userService.refreshCachedUser(cachedData.user.userID).map { _ =>
+//                Redirect(routes.SchemePreferencesController2.presentRank1)
+//                Redirect(call)
+//              }
+            } yield
               redirect
-            }
           }
         )
       }
@@ -165,11 +167,14 @@ class SchemePreferencesController2 @Inject()(
           .recover {
             case _: SchemePreferencesNotFound => Nil
           }
-      } yield {
-        val formObj = new RankedSchemesForm(allSchemes.map(_.name).toSet)
-        val page = RankedSchemesPage(schemes)
-        Ok(schemeRanking1Template(page, formObj.form))
-      }
+        result <- if (schemes.size < 2) { // User cannot access this page if they have less than 2 schemes
+          navigationService.unauthorised
+        } else {
+          val formObj = new RankedSchemesForm(allSchemes.map(_.name).toSet)
+          val page = RankedSchemesPage(schemes)
+          Future.successful(Ok(schemeRanking1Template(page, formObj.form)))
+        }
+      } yield result
   }
 
   def submitRank1: Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>
@@ -199,9 +204,8 @@ class SchemePreferencesController2 @Inject()(
               schemesWithFirstPreference = orderFirst(selectedSchemes.schemes, validForm.topRankedScheme)
               _ <- schemeClient.updateSchemePreferencesV2(
                 SelectedSchemes(schemesWithFirstPreference, orderAgreed = true, eligible = true))(cachedData.application.applicationId)
-            } yield {
-              Redirect(routes.SchemePreferencesController2.presentRank2)
-            }
+              redirect <- navigationService.navigateAfterRank1(cachedData.application.applicationId)
+            } yield redirect
           }
         )
       }
@@ -213,6 +217,7 @@ class SchemePreferencesController2 @Inject()(
     rankedFirst ::: others
   }
 
+/*
   def presentRank2: Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>
     implicit cachedData =>
       for {
@@ -223,12 +228,36 @@ class SchemePreferencesController2 @Inject()(
           .recover {
             case _: SchemePreferencesNotFound => Nil
           }
+        redirect <- navigationService.unauthorised
       } yield {
         // We exclude the top ranked scheme
         val formObj = new RankedSchemesForm(allSchemes.map(_.name).drop(1).toSet)
         val page = RankedSchemesPage(schemes.drop(1))
-        Ok(schemeRanking2Template(page, formObj.form))
+//        Ok(schemeRanking2Template(page, formObj.form))
+        redirect
       }
+  }
+ */
+
+  def presentRank2: Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>
+    implicit cachedData =>
+      for {
+        allSchemes <- referenceDataClient.allSchemes
+        schemes <- schemeClient
+          .getSchemePreferences(cachedData.application.applicationId)
+          .map(_.schemes)
+          .recover {
+            case _: SchemePreferencesNotFound => Nil
+          }
+        result <- if (schemes.size < 3) { // User cannot access this page if they have less than 3 schemes
+          navigationService.unauthorised
+        } else {
+          // We exclude the top ranked scheme
+          val formObj = new RankedSchemesForm(allSchemes.map(_.name).drop(1).toSet)
+          val page = RankedSchemesPage(schemes.drop(1))
+          Future.successful(Ok(schemeRanking2Template(page, formObj.form)))
+        }
+      } yield result
   }
 
   def submitRank2: Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>
@@ -248,7 +277,8 @@ class SchemePreferencesController2 @Inject()(
                   case _: SchemePreferencesNotFound => Nil
                 }
             } yield {
-              val page = RankedSchemesPage(schemes)
+              // We exclude the top ranked scheme
+              val page = RankedSchemesPage(schemes.drop(1))
               Ok(schemeRanking2Template(page, invalidForm))
             }
           },
@@ -259,9 +289,9 @@ class SchemePreferencesController2 @Inject()(
               _ <- schemeClient.updateSchemePreferencesV2(
                 SelectedSchemes(List(selectedSchemes.schemes.head) ++ schemesWithFirstPreference, orderAgreed = true, eligible = true)
                 )(cachedData.application.applicationId)
-            } yield {
-              Redirect(routes.SchemePreferencesController2.presentCheck)
-            }
+              redirect <- navigationService.navigateAfterRank2
+            } yield
+              redirect
           }
         )
       }
@@ -276,10 +306,12 @@ class SchemePreferencesController2 @Inject()(
           .recover {
             case _: SchemePreferencesNotFound => Nil
           }
-      } yield {
-//        val page = RankedSchemesPage(schemes)
-        Ok(schemeCheckTemplate(schemes))
-      }
+        result <- if (schemes.isEmpty) { // User cannot access this page if they have not selected their schemes
+          navigationService.unauthorised
+        } else {
+          Future.successful(Ok(schemeCheckTemplate(schemes)))
+        }
+      } yield result
   }
 
   def submitCheck: Action[AnyContent] = CSRSecureAppAction(SchemesRole) { implicit request =>

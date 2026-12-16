@@ -53,12 +53,13 @@
 
         @schemePreferencesViewSection(selectedSchemes)
 
-        @h2(content = Text("Now confirm your schemes"))
-        <p class="govuk-body">By continuing, you confirm you meet the requirements for the schemes you have chosen and that the order is the one you want.</p>
-
         <p class="govuk-body">
             <a class="govuk-link" href="@routes.SchemePreferencesController2.present">Change the schemes you have chosen</a>
         </p>
+
+        @h2(content = Text("Now confirm your schemes"))
+        <p class="govuk-body">By continuing, you confirm you meet the requirements for the schemes you have chosen and that the order is the one you want.</p>
+
         <div>
             @govukButton(Button(
                 id = Some("submit"),

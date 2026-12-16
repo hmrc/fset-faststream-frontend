@@ -29,7 +29,7 @@
 
 @renderLink(position: Int) = {
     @position match {
-        case 1 => {
+        case 1 if selectedSchemes.size > 1 => {
             <a class="govuk-link" href="@routes.SchemePreferencesController2.moveDown(selectedSchemes(position - 1))">Move down</a>
         }
         case 2 => {
