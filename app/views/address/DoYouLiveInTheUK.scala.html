@@ -1,0 +1,104 @@
+@*
+ * Copyright 2023 HM Revenue & Customs
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *@
+
+@import views.html.application.schemePreferences.schemesCheckboxGroup2
+@import views.html.helper.CSPNonce
+@import views.html.widgets.{checkbox, pageProgress, radioBox, yesNoQuestion}
+@import config.TrackingConsentConfig
+@import forms.SelectedSchemesForm.maxSchemes
+@import helpers.{ServiceNavigationItems, Title}
+@import uk.gov.hmrc.govukfrontend.views.html.components.implicits.RichRadios
+@import uk.gov.hmrc.govukfrontend.views.html.components.*
+@import uk.gov.hmrc.hmrcfrontend.views.html.components.implicits.*
+@import uk.gov.hmrc.govukfrontend.views.viewmodels.radios.Radios
+@import views.html.components.{Heading1, InputRadios, Layout, PageTitle}
+
+@this(
+        mainLayout: Layout,
+        govukErrorSummary: GovukErrorSummary,
+        formWithCSRF: FormWithCSRF,
+        h1: Heading1,
+        govukButton: GovukButton,
+        govukRadios: GovukRadios,
+        pageTitle: PageTitle
+)
+
+@(form: Form[Boolean])(implicit request: Request[_], flash: Flash, user: Option[CachedData], feedbackUrl: String, trackingConsentConfig: TrackingConsentConfig, messages: Messages)
+
+@title = @{ "Do you live in the UK?" }
+
+@mainLayout(pageTitle(form, Title(title)).toString, navigation = ServiceNavigationItems(user)) {
+
+    @if(form.errors.nonEmpty) {
+        @govukErrorSummary(ErrorSummary().withFormErrorsAsText(form))
+    }
+
+    @formWithCSRF(action = routes.AddressController.submitDoYouLiveInTheUK) {
+        @*h1(content = Text(title))*@
+@*
+        @inputRadios(
+            field = form("topRankedScheme"),
+            name = "topRankedScheme",
+            items = page.schemesAsRadioItems,
+            label = title,
+            legendClasses = "govuk-fieldset__legend--l"
+        )
+*@
+@*
+    TODO: RadiosViewModel.yesNo(
+*@
+        @govukRadios(
+            Radios(
+                fieldset = Some(Fieldset(
+                    legend = Some(Legend(
+                        content = Text("Do you live in the UK?"),
+                        classes = "govuk-fieldset__legend--l",
+                        isPageHeading = true
+                    ))
+                )),
+
+                items = Seq(
+                    RadioItem(
+                        content = Text("Yes"),
+                        value = Some("true")
+                    ),
+                    RadioItem(
+                        content = Text("No, I live outside the UK"),
+                        value = Some("false")
+                    )
+                )
+            ).withFormField(form("livesInUK"))
+        )
+
+
+@*
+        @govukRadios(
+            RadiosViewModel.yesNo(
+                field = form("value"),
+                legend = LegendViewModel(messages("ukResidency.heading")).asPageHeading()
+            )
+        )
+*@
+        <div>
+        @govukButton(Button(
+            id = Some("submit"),
+            content = Text("Continue"),
+            inputType = Some("submit"),
+            preventDoubleClick = Some(true)
+        ))
+        </div>
+    }
+}

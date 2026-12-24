@@ -1,0 +1,82 @@
+@*
+ * Copyright 2023 HM Revenue & Customs
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *@
+
+@import views.html.application.schemePreferences.schemesCheckboxGroup2
+@import views.html.helper.CSPNonce
+@import views.html.widgets.{checkbox, pageProgress, radioBox, yesNoQuestion}
+@import config.TrackingConsentConfig
+@import forms.SelectedSchemesForm.maxSchemes
+@import helpers.{ServiceNavigationItems, Title}
+@import uk.gov.hmrc.govukfrontend.views.Implicits.RichInput
+@import uk.gov.hmrc.govukfrontend.views.Implicits.RichTextarea
+@import uk.gov.hmrc.govukfrontend.views.html.components.*
+@import uk.gov.hmrc.hmrcfrontend.views.html.components.implicits.*
+@import views.html.components.{Heading1, InputText, Layout, PageTitle}
+@import forms.address.InternationalAddressForm.InternationalAddress as AddressData
+
+@this(
+        mainLayout: Layout,
+        inputText: InputText,
+        govukErrorSummary: GovukErrorSummary,
+        formWithCSRF: FormWithCSRF,
+        h1: Heading1,
+        govukButton: GovukButton,
+        govukTextarea: GovukTextarea,
+        pageTitle: PageTitle
+)
+
+@(form: Form[AddressData])(implicit request: Request[_], flash: Flash, user: Option[CachedData], feedbackUrl: String, trackingConsentConfig: TrackingConsentConfig, messages: Messages)
+
+@title = @{ "Enter address outside the UK" }
+
+@mainLayout(pageTitle(form, Title(title)).toString, navigation = ServiceNavigationItems(user)) {
+
+    @if(form.errors.nonEmpty) {
+        @govukErrorSummary(ErrorSummary().withFormErrorsAsText(form))
+    }
+
+    @formWithCSRF(action = routes.AddressController.submitInternationalAddress) {
+        <span class="govuk-caption-l">Personal details</span>
+        @h1(content = Text(title))
+
+        @govukTextarea(
+            Textarea(
+                label = Label(
+                    classes = "govuk-label--m",
+                    content = Text("Address")
+                ),
+                hint = Some(Hint(
+                    content = Text("Include the town or city and the postal code, if there is one. Put each part of the address on a new line")
+                )),
+                rows = 5,
+                classes = "govuk-!-width-two-thirds"
+            ).withFormField(form("address"))
+        )
+
+        @inputText(
+            form("country"),
+            label = "Country",
+            classes = "govuk-!-width-two-thirds"
+        )
+
+        @govukButton(Button(
+            id = Some("submit"),
+            content = Text("Continue"),
+            inputType = Some("submit"),
+            preventDoubleClick = Some(true)
+        ))
+    }
+}

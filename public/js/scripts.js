@@ -57,7 +57,7 @@ $(function () {
     $('#country').closest('.govuk-form-group').show();
   } else {
     $('#postCode').closest('.govuk-form-group').show();
-    $('#country').closest('.govuk-form-group').hide();
+    // $('#country').closest('.govuk-form-group').hide();
   }
 
   function sanitisePostcode(postcode) {

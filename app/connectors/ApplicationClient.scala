@@ -21,6 +21,7 @@ import connectors.TokenEmailPairInvalidException
 import connectors.exchange.*
 import connectors.exchange.GeneralDetails.*
 import connectors.exchange.Questionnaire.*
+import connectors.exchange.address.{Address, ContactDetailsV2, InternationalAddress, LivesInUk}
 import connectors.exchange.campaignmanagement.AfterDeadlineSignupCodeUnused
 import connectors.exchange.candidateevents.{CandidateAllocationWithEvent, CandidateAllocations}
 import connectors.exchange.candidatescores.ExerciseAverageResult
@@ -153,6 +154,33 @@ class ApplicationClient @Inject() (config: FrontendAppConfig, http: HttpClientV2
                            (implicit hc: HeaderCarrier): Future[Unit] = {
     http.post(url"$apiBaseUrl/personal-details/$userId/$applicationId")
       .withBody(Json.toJson(personalDetails))
+      .execute[HttpResponse]
+      .map {
+        case resp if resp.status == CREATED => ()
+        case resp if resp.status == BAD_REQUEST => throw new CannotUpdateRecord
+      }
+  }
+
+  def getAddress(userId: UniqueIdentifier)(implicit hc: HeaderCarrier): Future[Option[ContactDetailsV2]] = {
+    http.get(url"$apiBaseUrl/address/$userId")
+      .execute[Option[ContactDetailsV2]]
+  }
+
+  def updateLivesInUk(userId: UniqueIdentifier, livesInUk: LivesInUk)
+                           (implicit hc: HeaderCarrier): Future[Unit] = {
+    http.post(url"$apiBaseUrl/address/lives-in-uk/$userId")
+      .withBody(Json.toJson(livesInUk))
+      .execute[HttpResponse]
+      .map {
+        case resp if resp.status == CREATED => ()
+        case resp if resp.status == BAD_REQUEST => throw new CannotUpdateRecord
+      }
+  }
+
+  def updateInternationalAddress(userId: UniqueIdentifier, internationalAddress: InternationalAddress)
+                           (implicit hc: HeaderCarrier): Future[Unit] = {
+    http.post(url"$apiBaseUrl/address/international-address/$userId")
+      .withBody(Json.toJson(internationalAddress))
       .execute[HttpResponse]
       .map {
         case resp if resp.status == CREATED => ()

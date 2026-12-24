@@ -108,6 +108,15 @@ POST        /invigilated-phase2-tests                               @controllers
 # Assets controller
 GET         /assets/*file                                           @controllers.Assets.versioned(path="/public", file: Asset)
 
+# New version of address
+GET         /address/where-do-you-live                              @controllers.AddressController.presentDoYouLiveInTheUK
+POST        /address/where-do-you-live                              @controllers.AddressController.submitDoYouLiveInTheUK
+GET         /address/international-address                          @controllers.AddressController.presentInternationalAddress
+POST        /address/international-address                          @controllers.AddressController.submitInternationalAddress
+GET         /address/find-address                                   @controllers.AddressController.presentFindAddress
+GET         /address/review                                         @controllers.AddressController.presentReviewAddress
+POST        /address/review                                         @controllers.AddressController.submitReviewedAddress
+
 # Postcode Lookup
 POST        /address-search                                         @controllers.AddressLookupController.addressLookupByPostcode
 GET         /address-search/:uprn                                   @controllers.AddressLookupController.addressLookupByUprn(uprn: String)
